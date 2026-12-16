@@ -9,3 +9,22 @@ logo = "assets/logo.svg"
 shloka = "चैतन्यं सर्वभूतानां विवृत्तं जगदात्मना ।\nनादब्रह्म तदानन्दमद्वितीयमुपास्महे ॥"
 shloka_meaning = "The awareness in all beings, unfolded as the world: we honour it as Brahman in sound, joy without a second."
 shloka_source = "Saṅgīta Ratnākara 1.3.1"
+
+# the home page (scripts/build-site.py): the pitch and three ideas
+lead = "Your music and YouTube Music, in one queue."
+more = "nāda is a music player for people who live on the keyboard. Songs on your disk and music from YouTube share one queue; play a song and nāda lines up what comes next. Lyrics scroll with the song, and `D` saves a YouTube song to your music folder."
+
+[[ideas]]
+title = "Up next, like YouTube"
+text = "Play a song and the queue fills itself."
+icon = "live"
+
+[[ideas]]
+title = "Lyrics that scroll"
+text = "Synced lyrics, found for you."
+icon = "music"
+
+[[ideas]]
+title = "Edited like text"
+text = "Reorder or remove anything in the queue with vim keys."
+icon = "keys"
