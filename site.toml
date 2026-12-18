@@ -28,3 +28,38 @@ icon = "music"
 title = "Edited like text"
 text = "Reorder or remove anything in the queue with vim keys."
 icon = "keys"
+
+# the tour on the home page (made by ~/dotfiles/tour: make.sh nada /home/yash/.cache/vayu-tours/wt-pub/nada); times in seconds
+[tour]
+len = 37
+label = "A 37 second tour of nada: now playing, the queue, by key, play, pause, skip, search everything"
+
+[[tour.chapters]]
+t = 0
+name = "nada"
+keys = []
+
+[[tour.chapters]]
+t = 9.2
+name = "Now playing"
+keys = []
+
+[[tour.chapters]]
+t = 13.6
+name = "The queue, by key"
+keys = ["L", "j", "k"]
+
+[[tour.chapters]]
+t = 18.6
+name = "Play, pause, skip"
+keys = ["p", ">"]
+
+[[tour.chapters]]
+t = 23.4
+name = "Search everything"
+keys = ["/"]
+
+[[tour.chapters]]
+t = 33.0
+name = "Install"
+keys = []
