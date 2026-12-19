@@ -27,16 +27,15 @@ function ListenClock({ hours }: { hours: number[] }) {
         const a1 = ((i + 1) / 24) * Math.PI * 2 - Math.PI / 2 - 0.03;
         const hot = m / max;
         const rr = r1 + 4 + (r2 - r1 - 4) * hot;
-        const col = hot > 0.7 ? c.accent : hot > 0.35 ? c.mauve : c.sky;
+        const col = hot > 0.7 ? c.here : hot > 0.35 ? c.sub : c.faint;
         return <Path key={i} d={`M${pt(a0, r1)} L${pt(a0, rr)} A${rr} ${rr} 0 0 1 ${pt(a1, rr)} L${pt(a1, r1)} A${r1} ${r1} 0 0 0 ${pt(a0, r1)}Z`}
           fill={col} opacity={0.3 + hot * 0.7} />;
       })}
-      <Circle cx={60} cy={60} r={33} fill="none" stroke="rgba(255,255,255,0.08)" />
+      <Circle cx={60} cy={60} r={33} fill="none" stroke={c.line} />
     </Svg>
   );
 }
 
-const MOOD = [c.accent, c.mauve, c.sky, c.teal];
 
 export default function Insights() {
   const insets = useSafeAreaInsets();
@@ -51,7 +50,7 @@ export default function Insights() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 18, paddingBottom: BOTTOM }}>
       <Text style={s.h1}>Your sound</Text>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10, padding: 10, borderRadius: 14,
-        backgroundColor: "rgba(166,227,161,0.08)", borderWidth: 1, borderColor: "rgba(166,227,161,0.25)" }}>
+        backgroundColor: c.s1, borderWidth: 1, borderColor: c.line }}>
         <Icon name="lock" size={15} color={c.green} />
         <Text style={{ color: c.green, fontFamily: f.body, fontSize: 12, flex: 1 }}>Worked out on this phone, from your history. Never uploaded.</Text>
       </View>
@@ -65,7 +64,7 @@ export default function Insights() {
               <Text style={{ color: c.text, fontFamily: f.displayBold, fontSize: 22 }}>{duration(w.minutes)}</Text>
               <Text style={{ color: c.muted, fontFamily: f.body, fontSize: 11 }}>listened this week</Text>
               {w.change !== null ? (
-                <Text style={{ color: w.change >= 0 ? c.green : c.peach, fontFamily: f.medium, fontSize: 11, marginTop: 3 }}>
+                <Text style={{ color: c.sub, fontFamily: f.medium, fontSize: 11, marginTop: 3 }}>
                   {w.change >= 0 ? "↑" : "↓"} {Math.abs(Math.round(w.change * 100))}% on last week
                 </Text>
               ) : null}
@@ -89,8 +88,8 @@ export default function Insights() {
               {w.moods.length ? w.moods.map((m, i) => (
                 <View key={m.name}>
                   <Text style={{ color: c.text, fontFamily: f.body, fontSize: 11.5 }}>{m.name}</Text>
-                  <View style={{ height: 6, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.08)", marginTop: 3 }}>
-                    <View style={{ width: `${Math.round(m.share * 100)}%`, height: 6, borderRadius: 4, backgroundColor: MOOD[i % MOOD.length] }} />
+                  <View style={{ height: 6, borderRadius: 4, backgroundColor: c.s3, marginTop: 3 }}>
+                    <View style={{ width: `${Math.round(m.share * 100)}%`, height: 6, borderRadius: 4, backgroundColor: i === 0 ? c.here : c.sub, opacity: i === 0 ? 1 : 0.75 - i * 0.12 }} />
                   </View>
                 </View>
               )) : <Text style={{ color: c.muted, fontFamily: f.body, fontSize: 12 }}>The ring is a 24-hour clock of when you listen.</Text>}
@@ -99,8 +98,8 @@ export default function Insights() {
 
           {w.topArtist ? (
             <Card style={{ marginTop: 10, padding: 12, flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: c.mauve, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ color: c.crust, fontFamily: f.displayBold, fontSize: 17 }}>{w.topArtist.name.slice(0, 1)}</Text>
+              <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: c.s3, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ color: c.text, fontFamily: f.displayBold, fontSize: 17 }}>{w.topArtist.name.slice(0, 1)}</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: c.muted, fontFamily: f.body, fontSize: 11 }}>Top artist this week</Text>
@@ -122,7 +121,7 @@ export default function Insights() {
               {w.daily.map((m, i) => (
                 <View key={i} style={{ flex: 1, alignItems: "center", gap: 4 }}>
                   <View style={{ width: "100%", height: Math.max(3, (m / maxDay) * 46), borderRadius: 4,
-                    backgroundColor: i === 6 ? c.accent : c.mauve, opacity: i === 6 ? 1 : 0.6 }} />
+                    backgroundColor: i === 6 ? c.here : c.s4 }} />
                 </View>
               ))}
             </View>

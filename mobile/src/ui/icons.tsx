@@ -1,12 +1,14 @@
 // The icons from the design, as SVG. One component, picked by name.
 import Svg, { Circle, G, Path, Rect } from "react-native-svg";
+import { c } from "./theme";
 
 export type IconName =
   | "play" | "pause" | "next" | "prev" | "home" | "search" | "library" | "insights" | "heart" | "heartOutline"
   | "down" | "check" | "lyrics" | "queue" | "moon" | "share" | "chevron" | "more" | "spark" | "lock" | "shuffle"
-  | "repeat" | "offline" | "clock" | "list" | "sliders" | "close" | "trash";
+  | "repeat" | "offline" | "clock" | "list" | "sliders" | "close" | "trash" | "laptop" | "phone" | "info";
 
-export function Icon({ name, size = 22, color = "#ecebf7", stroke = 1.8 }: { name: IconName; size?: number; color?: string; stroke?: number }) {
+export function Icon({ name, size = 22, color: given, stroke = 1.8 }: { name: IconName; size?: number; color?: string; stroke?: number }) {
+  const color = given ?? c.text;
   const s = { fill: "none", stroke: color, strokeWidth: stroke, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   const body = (() => {
     switch (name) {
@@ -35,8 +37,11 @@ export function Icon({ name, size = 22, color = "#ecebf7", stroke = 1.8 }: { nam
       case "offline": return <G {...s}><Path d="M7 18.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.6 4.5 4.5 0 0 0 7 18.5z" /><Path d="m9.5 13.7 1.8 1.8 3.4-3.4" /></G>;
       case "clock": return <G {...s}><Circle cx={12} cy={12} r={8.5} /><Path d="M12 7.5V12l3 2" /></G>;
       case "list": return <G {...s}><Rect x={4} y={4} width={16} height={16} rx={4} /><Path d="M8 9.5h8M8 14.5h5" /></G>;
-      case "sliders": return <G {...s}><Path d="M5 5v14M12 5v14M19 5v14" /><Circle cx={5} cy={14} r={2} fill="#08080f" /><Circle cx={12} cy={9} r={2} fill="#08080f" /><Circle cx={19} cy={15.5} r={2} fill="#08080f" /></G>;
+      case "sliders": return <G {...s}><Path d="M5 5v14M12 5v14M19 5v14" /><Circle cx={5} cy={14} r={2} fill={c.bg} /><Circle cx={12} cy={9} r={2} fill={c.bg} /><Circle cx={19} cy={15.5} r={2} fill={c.bg} /></G>;
       case "close": return <Path {...s} strokeWidth={2} d="M6.5 6.5l11 11M17.5 6.5l-11 11" />;
+      case "laptop": return <G {...s}><Rect x={4.5} y={5} width={15} height={10.5} rx={2} /><Path d="M2.5 19h19" /></G>;
+      case "phone": return <G {...s}><Rect x={7} y={3} width={10} height={18} rx={2.6} /><Path d="M11 17.5h2" /></G>;
+      case "info": return <G {...s}><Circle cx={12} cy={12} r={8.5} /><Path d="M12 11v5M12 8h.01" /></G>;
       case "trash": return <G {...s}><Path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7" /></G>;
     }
   })();

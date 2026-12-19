@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { cover, durationMs, lyricsBrowseId, parseLyrics, parseNext, parseSearch, parseStream, parseSuggest } from "../src/youtube/ytmusic";
+import { count, cover, durationMs, lyricsBrowseId, merge, parseLyrics, parseNext, parseSearch, parseStream, parseSuggest, videoTitle } from "../src/youtube/ytmusic";
 
 const fx = (n: string) => JSON.parse(readFileSync(new URL(`./fixtures/${n}.json`, import.meta.url), "utf8"));
 
@@ -61,5 +61,39 @@ describe("YouTube Music answers", () => {
     expect([durationMs("7:51"), durationMs("1:02:03"), durationMs("711M plays")]).toEqual([471_000, 3_723_000, 0]);
     expect(cover([{ url: "https://lh3.googleusercontent.com/abc=w60-h60-l90-rj" }])).toBe("https://lh3.googleusercontent.com/abc=w544-h544-l90-rj");
     expect(cover(undefined)).toBeNull();
+  });
+});
+
+describe("search: videos too, every page, most viewed first", () => {
+  it("finds the Coke Studio upload on the Videos shelf, titled as the song", () => {
+    const r = parseSearch(fx("search-videos"));
+    expect(r.songs.length).toBe(20);
+    const t = r.songs.find((s) => s.id === "nNZvaMoiATE")!;
+    expect(t.title).toBe("Thagyan");
+    expect(t.artist_name).toContain("Quratulain Balouch");
+    expect(t.views).toBeGreaterThan(30e6);
+    expect(r.more).toBeTruthy();
+  });
+  it("reads the next page", () => {
+    const r = parseSearch(fx("search-more"));
+    expect(r.songs.length).toBeGreaterThan(5);
+    expect(r.songs.every((s) => s.id && s.title)).toBe(true);
+  });
+  it("counts views and plays", () => {
+    expect(count("35M views")).toBe(35e6);
+    expect(count("365K plays")).toBe(365e3);
+    expect(count("1.2B plays")).toBe(1.2e9);
+    expect(count("5:17")).toBe(0);
+  });
+  it("cleans video titles without ever emptying them", () => {
+    expect(videoTitle("Coke Studio | Season 14 | Thagyan | Zain Zohaib x Quratulain Balouch", ["Quratulain Balouch & Zain Zohaib"])).toBe("Thagyan");
+    expect(videoTitle("Coke Studio Season 10| Chaa Rahi Kaali Ghata| Hina Nasrullah & Amanat Ali", ["Coke Studio Pakistan"])).toBe("Chaa Rahi Kaali Ghata");
+    expect(videoTitle("Coke Studio 2020 | Gal Sunn | Ali Pervez Mehdi ft. Meesha Shafi", ["Coke Studio Pakistan"])).toBe("Gal Sunn");
+    expect(videoTitle("Ishq Aap Bhe Awalla | Chakwal Group and Meesha Shafi | Season 5 | Coke Studio | @RohailHyattMusic", ["Rohail Hyatt"])).toBe("Ishq Aap Bhe Awalla");
+    expect(videoTitle("Pasoori", [])).toBe("Pasoori");
+  });
+  it("merges shelves, most viewed first, each song once, ties in YouTube's order", () => {
+    const s = (id: string, views: number) => ({ id, title: id, artist_id: null, artist_name: "", duration_ms: 1, views });
+    expect(merge([[s("a", 5), s("b", 9)], [s("c", 5), s("b", 9), s("d", 0)]]).map((x) => x.id)).toEqual(["b", "a", "c", "d"]);
   });
 });

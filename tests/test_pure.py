@@ -22,6 +22,33 @@ class YouTubeTitles(unittest.TestCase):
     def test_clean_tight_bars(self):
         self.assertEqual(youtube.clean("Tum Hi Ho|Arijit Singh|Aashiqui 2", "Sankalp")[0], "Tum Hi Ho")
 
+    def test_clean_show_before_song(self):
+        ch = "Coke Studio Pakistan"
+        self.assertEqual(youtube.clean("Coke Studio | Season 14 | Thagyan | Zain Zohaib x Quratulain Balouch", ch),
+                         ("Thagyan", ch))
+        self.assertEqual(youtube.clean("Coke Studio Season 10| Latthay Di Chaadar| Quratulain Balouch", ch)[0],
+                         "Latthay Di Chaadar")
+        self.assertEqual(youtube.clean("Turri Jandi | Coke Studio Pakistan | Season 15 | Hasan Raheem", ch)[0], "Turri Jandi")
+        self.assertEqual(youtube.clean("Coke Studio", "Coke Studio")[0], "Coke Studio")   # never empty
+        c = youtube.credits("Coke Studio | Season 14 | Thagyan | Zain Zohaib x Quratulain Balouch", ch)
+        self.assertEqual((c["movie"], c["people"]), ("Coke Studio Season 14", "Zain Zohaib x Quratulain Balouch"))
+
+    def test_search_pages(self):
+        with mock.patch.object(youtube, "_run", return_value='{"entries": []}') as run:
+            youtube.search("thagyan", 25)
+            youtube.search("thagyan", 50, 26)
+        self.assertNotIn("--playlist-items", run.call_args_list[0].args[0])
+        self.assertIn("26:50", run.call_args_list[1].args[0])
+        self.assertIn("ytsearch50:thagyan", run.call_args_list[1].args[0])
+
+    def test_search_hides_nothing_and_sorts_by_views(self):
+        out = '{"entries": [{"id": "a", "title": "Live set", "view_count": 50}, {"id": "b", "title": "Song", "duration": 200, "view_count": 900},' \
+              ' {"id": "c", "title": "Other", "duration": 180}, {"id": "d", "title": "Tie", "duration": 1, "view_count": 50}]}'
+        with mock.patch.object(youtube, "_run", return_value=out):
+            got = youtube.search("x", 4)
+        self.assertEqual([e["yt"] for e in got], ["a", "b", "c", "d"])        # the live one (no length) too
+        self.assertEqual([e["yt"] for e in youtube.by_views(got)], ["b", "a", "d", "c"])  # ties keep YouTube's order
+
     def test_credits(self):
         c = youtube.credits("ROCKSTAR: Kun Faya Kun (Full Video Song) | Ranbir Kapoor | A.R. Rahman, Javed Ali, Mohit Chauhan")
         self.assertEqual(c["movie"], "ROCKSTAR")

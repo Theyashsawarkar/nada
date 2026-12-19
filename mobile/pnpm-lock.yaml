@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@ekatva/connect':
+        specifier: link:../../ekatva/packages/connect
+        version: link:../../ekatva/packages/connect
       '@expo-google-fonts/inter':
         specifier: 0.4.1
         version: 0.4.1

@@ -47,11 +47,42 @@ def thumb(vid):
     return f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
 
 
-def clean(title, artist=""):
+SEASON = re.compile(r"(?i)^(season|episode|ep\.?|part|vol\.?|volume|chapter)\s*\d+$")
+
+
+def _norm(s):
+    return " ".join(re.sub(r"[^\w\s]", " ", s or "").lower().split())
+
+
+def series(part, channel=""):
+    """True when a part of a title only names the show, not the song:
+    "Season 14", or the channel's own name ("Coke Studio", "Coke Studio 14",
+    "Coke Studio Season 10" on Coke Studio Pakistan)."""
+    p = (part or "").strip()
+    if SEASON.match(p):
+        return True
+    n = _norm(re.sub(r"(?i)\b(season|episode|ep|part|vol|volume)\s*\d+\b", "", p))
+    n = re.sub(r"\s*\d+$", "", n).strip()
+    c = _norm(channel)
+    return len(n) >= 4 and bool(c) and (c == n or c.startswith(n + " "))
+
+
+def lead(parts, channel=""):
+    """parts split into (the show's leading parts, the rest): never
+    leaves the rest empty."""
+    i = 0
+    while i < len(parts) - 1 and series(parts[i], channel):
+        i += 1
+    return parts[:i], parts[i:]
+
+
+def clean(title, artist="", channel=""):
     """(title, artist) without the YouTube noise: "(Official Video)",
-    "[4K]", "| Movie | Singers", and "Artist - Title" split up."""
+    "[4K]", "| Movie | Singers", "Coke Studio | Season 14 | Song", and
+    "Artist - Title" split up."""
     t = title or ""
-    t = BARS.split(t)[0]
+    parts = [x for x in BARS.split(t) if x.strip()] or [t]
+    t = lead(parts, channel or artist)[1][0]
     t = NOISE.sub("", t)
     t = re.sub(r"\s{2,}", " ", t).strip(" -|·")
     a = re.sub(r"\s*(- Topic|VEVO|Official)$", "", artist or "", flags=re.I).strip()
@@ -92,13 +123,15 @@ def credits(raw_title, channel=""):
     ("| Ranbir Kapoor | A.R. Rahman, Javed Ali" -> the last group, usually
     the singers)."""
     parts = [p.strip() for p in BARS.split(raw_title or "") if p.strip() and not p.strip().startswith(("@", "#"))]
+    show, parts = lead(parts, channel)
     first = NOISE.sub("", parts[0]) if parts else ""
-    movie = ""
+    movie = " ".join(show)
     m = re.match(r"^([^:\-–]{2,40}):\s+\S", first)
-    if m:
+    if m and not movie:
         movie = m.group(1).strip()
     people = ""
-    rest = [p for p in parts[1:] if not re.search(r"(?i)\b(official|video|lyrics?|audio|4k|hd|full song|t-series)\b", p)]
+    rest = [p for p in parts[1:] if not re.search(r"(?i)\b(official|video|lyrics?|audio|4k|hd|full song|t-series)\b", p)
+            and not series(p, channel)]
     if rest:
         people = rest[-1]
     return {"movie": movie, "people": people, "cast": rest[0] if len(rest) > 1 else ""}
@@ -116,9 +149,20 @@ def entry(d):
             "channel": channel, "singers": c["people"], "movie": c["movie"], "raw_title": raw}
 
 
-def search(query, n=20):
-    out = _run(["--flat-playlist", "-J", f"ytsearch{n}:{query}"], timeout=40)
-    return [entry(e) for e in json.loads(out).get("entries") or [] if e.get("id") and e.get("duration")]
+def search(query, n=20, start=1):
+    """Results start..n of a YouTube search (1-based): ask for the next
+    page with start=n+1 and a bigger n. Every result, live streams and
+    videos with no length included: nothing is hidden."""
+    args = ["--flat-playlist", "-J"]
+    if start > 1:
+        args += ["--playlist-items", f"{start}:{n}"]
+    out = _run(args + [f"ytsearch{n}:{query}"], timeout=40)
+    return [entry(e) for e in json.loads(out).get("entries") or [] if e.get("id")]
+
+
+def by_views(results):
+    """Most viewed first; ties keep YouTube's order. Nothing is left out."""
+    return sorted(results, key=lambda e: -(e.get("views") or 0))
 
 
 def mix(vid, n=25):
@@ -132,12 +176,17 @@ def resolve(vid):
     """A playable audio stream for the video, with its details."""
     d = json.loads(_run(["-J", "-f", "bestaudio/best", "--no-playlist", watch_url(vid)], timeout=45))
     title, artist = clean(d.get("track") or d.get("title") or "", d.get("artist") or d.get("creator")
-                          or d.get("channel") or d.get("uploader") or "")
+                          or d.get("channel") or d.get("uploader") or "", d.get("channel") or d.get("uploader") or "")
     if d.get("track") and d.get("artist"):
         title, artist = d["track"], d["artist"].split(",")[0].strip()
     url = d.get("url")
     if not url:
         raise YTError("no audio stream for this video")
+    # YouTube refuses a fresh link (HTTP 403) until its "available_at", a few
+    # seconds on: MPD would fail on it, so the link is handed over only then.
+    wait = (d.get("available_at") or 0) - time.time()
+    if wait > 0:
+        time.sleep(min(wait + 0.3, 20))
     q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
     expire = int(q.get("expire", [time.time() + 5 * 3600])[0])
     channel = d.get("channel") or d.get("uploader") or ""

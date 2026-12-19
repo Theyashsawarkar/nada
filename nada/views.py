@@ -540,9 +540,11 @@ class YouTube(View):
         self.entry.connect("activate", lambda *_: self._go())
         self.spin = label("", "dim", ellipsize=False)
         sb = box(label(G["search"] + "  ", "glyph dim", ellipsize=False), self.entry, self.spin, cls="searchbox")
-        self.rows = RowList(on_activate=lambda e: self.core.add_yt([e], "play"))
+        self.rows = RowList(on_activate=lambda e: self.core.add_yt([e], "play"), on_select=lambda e: self._near_end())
+        self.rows.get_vadjustment().connect("value-changed", lambda *_: self._near_end())
         self.widget = box(sb, self.rows, vertical=True, hexpand=True)
         self.results = []
+        self.query, self.asked, self.loading, self.done = "", 0, False, True
         self._fill()
 
     def list(self):
@@ -563,20 +565,56 @@ class YouTube(View):
         if q:
             self.search(q)
 
+    PAGE = 25
+
     def search(self, q):
+        """A new search: its first page. More come as you reach the end."""
         self.entry.set_text(q)
-        self.spin.set_text("searching…")
+        self.query, self.results, self.asked, self.done = q, [], 0, False
+        self._fill()
+        self._more(first=True)
+
+    def _near_end(self):
+        if self.loading or self.done or not self.results:
+            return
+        adj = self.rows.get_vadjustment()
+        at_bottom = adj.get_upper() > adj.get_page_size() and \
+            adj.get_value() + adj.get_page_size() >= adj.get_upper() - 200
+        if self.rows.sel >= len(self.results) - 5 or at_bottom:
+            self._more()
+
+    def _more(self, first=False):
+        """Fetches the next page of results for the current search."""
+        q, start, n = self.query, self.asked + 1, self.asked + self.PAGE
+        self.loading = True
+        self.spin.set_text("searching…" if first else f"{len(self.results)} results · loading more…")
 
         def then(results):
-            self.spin.set_text(f"{len(results)} results")
-            self.results = results
+            if q != self.query:
+                return
+            self.loading, self.asked = False, n
+            seen = {e["yt"] for e in self.results}
+            new = [e for e in results if e["yt"] not in seen]
+            self.done = not results or n >= self.MAX
+            was = self.rows.selected()
+            # most viewed first, over everything loaded so far
+            self.results = youtube.by_views(self.results + new)
+            self.spin.set_text(f"{len(self.results)} results, most viewed first" + ("" if self.done else " · more as you scroll"))
             self._fill()
-            self.rows.select(0)
+            if first or not was:
+                self.rows.select(0)
+            else:
+                self.rows.select(next((i for i, e in enumerate(self.results) if e["yt"] == was["yt"]), 0))
 
         def fail(e):
-            self.spin.set_text("")
+            if q != self.query:
+                return
+            self.loading = False
+            self.spin.set_text(f"{len(self.results)} results" if self.results else "")
             self.win.toast(str(e))
-        self.core.bg(lambda: youtube.search(q, 25), then, fail)
+        self.core.bg(lambda: youtube.search(q, n, start), then, fail)
+
+    MAX = 500
 
     def _fill(self):
         rows = []
@@ -586,7 +624,7 @@ class YouTube(View):
             queued = e["yt"] in {s.get("yt") for s in self.core.queue}
             w = box(self.thumb_or_tile(e, 46), text,
                     label("in queue", "badge local", ellipsize=False, valign=Gtk.Align.CENTER) if queued else None,
-                    label(fmt_time(e["duration"]), "dur", xalign=1, ellipsize=False), spacing=12)
+                    label(fmt_time(e["duration"]) if e["duration"] else "—", "dur", xalign=1, ellipsize=False), spacing=12)
             rows.append(("item", e, w))
         empty = label(f"{G['yt']}\n\nSearch YouTube: press / and type.\nEnter plays it (and what comes after it),\n"
                       "a adds it to the queue, D downloads it.", "empty", xalign=0.5, wrap=True,

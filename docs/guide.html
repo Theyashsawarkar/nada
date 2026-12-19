@@ -53,6 +53,10 @@ document.documentElement.classList.add("js");setTimeout(function(){document.docu
   <img alt="The widgets on an Android home screen (Now playing with a waveform and controls, an Orb that fills as the song plays, Today's minutes and streak, Made for tonight mixes, a thin Pulse strip), beside the Search and Library screens" src="assets/screenshots/mobile-widgets.png" width="100%">
 </p>
 <p><strong>Widgets:</strong> Now playing (4×2), Orb (2×2), Today (2×2), Made for tonight (4×2) and Pulse (4×1), plus the playing song on the lock screen and the always-on display. Each plays, pauses and skips without opening the app.</p>
+<p><strong>The laptop, from the phone, through <a href="https://github.com/Theyashsawarkar/ekatva">ekatva</a>.</strong> With ekatva on both devices, a card on Home shows what your laptop plays, and <strong>On the laptop</strong> has its controls, its queue, <strong>Play here</strong> (the laptop's song carries on on the phone from the same second) and <strong>Play on the laptop</strong>. nāda opens no connection of its own: ekatva carries it, encrypted, on the same Wi-Fi or from anywhere. On the laptop run the bridge once:</p>
+<pre class="code" data-lang="sh"><code>ln -s ~/path/to/nada/systemd/nada-bridge.service ~/.config/systemd/user/
+systemctl --user enable --now nada-bridge</code></pre>
+<p>Then allow nāda in ekatva on the phone (it asks the first time), and let the phone reach it in Darpaṇa's Apps page (or <code>ekatva grant PHONE +apps +app:nada</code>). Without ekatva, nāda works on its own as always.</p>
 <p>The Android app is being built (Expo and React Native, with SQLite on the phone); the screens above are its design. The first APK will be on the <a href="https://github.com/Theyashsawarkar/nada/releases">Releases</a> page.</p>
 <h2 id="install"><a class="anchor" href="#install">#</a>Install</h2>
 <h3 id="android"><a class="anchor" href="#android">#</a>Android</h3>

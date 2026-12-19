@@ -25,10 +25,11 @@ export type PlayerState = {
   source: string;          // where the queue came from: "Midnight Mix", "Search"...
   error: string | null;
   repeat: boolean;
+  sleep: number | "end" | null;   // when to stop (unix ms), at the end of this song, or never
 };
 
 let state: PlayerState = {
-  queue: [], index: -1, playing: false, buffering: false, positionMs: 0, durationMs: 0, source: "", error: null, repeat: false,
+  queue: [], index: -1, playing: false, buffering: false, positionMs: 0, durationMs: 0, source: "", error: null, repeat: false, sleep: null,
 };
 const subs = new Set<() => void>();
 function set(p: Partial<PlayerState>) {
@@ -64,6 +65,7 @@ function onStatus(s: AudioStatus) {
     positionMs: pos, durationMs: s.duration ? Math.round(s.duration * 1000) : current()?.duration_ms ?? 0,
   });
   if (s.didJustFinish) {
+    if (state.sleep === "end") { set({ sleep: null }); finishPlay(); return; }
     if (state.repeat) { audio().seekTo(0); audio().play(); }
     else void next();
   }
@@ -146,6 +148,11 @@ export function toggle() {
   else player.play();
 }
 
+/** Stops here without losing the place (another device carries on). */
+export function pause() {
+  if (player && state.playing) player.pause();
+}
+
 /** The next song; at the end of the queue, more like the last one (autoplay). */
 export async function next() {
   if (state.index + 1 < state.queue.length) return load(state.index + 1);
@@ -189,6 +196,18 @@ export function playNext(s: Song) {
 
 export function setRepeat(on: boolean) {
   set({ repeat: on });
+}
+
+let sleepTimer: ReturnType<typeof setTimeout> | null = null;
+/** Stop after some minutes, at the end of this song ("end"), or never (null). */
+export function setSleep(v: number | "end" | null) {
+  if (sleepTimer) clearTimeout(sleepTimer);
+  sleepTimer = null;
+  if (typeof v === "number") {
+    const at = Date.now() + v * 60000;
+    sleepTimer = setTimeout(() => { player?.pause(); set({ sleep: null }); }, v * 60000);
+    set({ sleep: at });
+  } else set({ sleep: v });
 }
 
 export function shuffleRest() {

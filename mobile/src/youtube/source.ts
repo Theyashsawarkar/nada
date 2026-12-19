@@ -13,6 +13,8 @@ export type SearchResults = {
   albums: { id: string; title: string; artist: string; year?: number; cover_url?: string }[];
   artists: { id: string; name: string; image_url?: string }[];
   playlists: { id: string; title: string; author: string; count?: number; cover_url?: string }[];
+  /** Where the next page starts (for searchMore), or null at the end. */
+  more?: string | null;
 };
 
 export type Lyrics = { synced: string | null; plain: string | null; source: string };
@@ -26,7 +28,10 @@ export type Stream = {
 };
 
 export interface MusicSource {
+  /** Songs and videos, most viewed first; nothing left out. */
   search(q: string): Promise<SearchResults>;
+  /** The next page of a search, from its `more`. */
+  searchMore(more: string): Promise<SearchResults>;
   /** Live suggestions while typing. */
   suggest(q: string): Promise<string[]>;
   song(id: string): Promise<Song>;

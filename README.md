@@ -162,6 +162,24 @@ come from YouTube Music, and everything else stays on the phone.
 (4×2) and Pulse (4×1), plus the playing song on the lock screen and the
 always-on display. Each plays, pauses and skips without opening the app.
 
+**The laptop, from the phone, through [ekatva](https://github.com/Theyashsawarkar/ekatva).**
+With ekatva on both devices, a card on Home shows what your laptop plays,
+and **On the laptop** has its controls, its queue, **Play here** (the
+laptop's song carries on on the phone from the same second) and **Play on
+the laptop**. nāda opens no connection of its own: ekatva carries it,
+encrypted, on the same Wi-Fi or from anywhere. On the laptop run the
+bridge once:
+
+```sh
+ln -s ~/path/to/nada/systemd/nada-bridge.service ~/.config/systemd/user/
+systemctl --user enable --now nada-bridge
+```
+
+Then allow nāda in ekatva on the phone (it asks the first time), and let
+the phone reach it in Darpaṇa's Apps page (or
+`ekatva grant PHONE +apps +app:nada`). Without ekatva, nāda works on its
+own as always.
+
 The Android app is being built (Expo and React Native, with SQLite on the
 phone); the screens above are its design. The first APK will be on the
 [Releases](https://github.com/Theyashsawarkar/nada/releases) page.

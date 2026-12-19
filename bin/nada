@@ -12,6 +12,8 @@ autoplay and downloads.
                              vol +5 | vol -5 | vol 40
   nada status [--json]       what's playing
   nada waybar                stream JSON for a waybar custom module (the indicator next to the workspaces)
+  nada bridge                let the phone's nāda reach this laptop's music, through ekatva
+                             (a user service runs it: systemd/nada-bridge.service)
   nada daemon                start the resident player (sway runs this at login)
   nada quit | close          close it for good, like :q (MPD keeps playing)
   nada --version | --help
@@ -319,6 +321,9 @@ def main():
         return ctl(args[1:])
     if cmd == "status":
         return status(args[1:])
+    if cmd == "bridge":
+        from nada.bridge import run
+        return run()
     if cmd == "waybar":
         try:
             waybar()

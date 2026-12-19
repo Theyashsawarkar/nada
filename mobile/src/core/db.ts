@@ -144,6 +144,8 @@ export type Song = {
   genre?: string | null;
   cover_url?: string | null;
   explicit?: number;
+  views?: number;          // YouTube's plays or views, from a search (not stored)
+  rank?: number;           // its place in YouTube's answer: best match first (not stored)
 };
 
 /** Keeps what YouTube Music said about a song (first sight, or fresher details). */

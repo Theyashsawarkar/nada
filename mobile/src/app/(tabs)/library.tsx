@@ -1,6 +1,6 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { Text } from "../../ui/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Song } from "../../core/db";
@@ -13,6 +13,7 @@ import { Icon, type IconName } from "../../ui/icons";
 import { songMenu } from "../../ui/menu";
 import { Card, Empty, SongRow, Tag, Title, s } from "../../ui/parts";
 import { BOTTOM, c, f } from "../../ui/theme";
+import { filterSort, SORTS, type Sort } from "../../core/listing";
 
 type View_ = "liked" | "downloads" | "history" | keyof typeof SMART;
 
@@ -37,6 +38,8 @@ export default function Library() {
   const [list, setList] = useState<Song[]>([]);
   const [counts, setCounts] = useState({ liked: 0, downloads: 0, plays: 0, queued: 0 });
   const [queue, setQueue] = useState<(Song & { state: string })[]>([]);
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState<Sort>("newest");
 
   const refresh = useCallback(() => {
     const db = getDb();
@@ -54,13 +57,14 @@ export default function Library() {
   useFocusEffect(refresh);
   useEffect(refresh, [dl, refresh]);   // a download finished or failed
 
+  const shown = filterSort(list, q, sort);
   const used = storageUsed();
   const mb = used.bytes / 1e6;
   const cards: { id: View_; icon: IconName; color: string; name: string; sub: string }[] = [
-    { id: "liked", icon: "heart", color: c.accent, name: "Liked", sub: `${counts.liked} songs` },
+    { id: "liked", icon: "heart", color: c.text, name: "Liked", sub: `${counts.liked} songs` },
     { id: "downloads", icon: "offline", color: c.green, name: "Downloads", sub: `${counts.downloads} songs` },
-    { id: "mostPlayed", icon: "list", color: c.sky, name: "Smart lists", sub: `${Object.keys(SMART).length} that keep up` },
-    { id: "history", icon: "clock", color: c.mauve, name: "History", sub: `${counts.plays.toLocaleString()} plays` },
+    { id: "mostPlayed", icon: "list", color: c.text, name: "Smart lists", sub: `${Object.keys(SMART).length} that keep up` },
+    { id: "history", icon: "clock", color: c.text, name: "History", sub: `${counts.plays.toLocaleString()} plays` },
   ];
 
   return (
@@ -77,7 +81,7 @@ export default function Library() {
           <Text style={{ color: c.text, fontFamily: f.semibold, fontSize: 12.5 }}>Music on this phone</Text>
           <Text style={{ color: c.muted, fontFamily: f.body, fontSize: 12.5 }}>{mb >= 1000 ? `${(mb / 1000).toFixed(1)} GB` : `${Math.round(mb)} MB`}</Text>
         </View>
-        <View style={{ height: 10, borderRadius: 6, backgroundColor: "rgba(255,255,255,0.08)", marginTop: 10, flexDirection: "row", overflow: "hidden" }}>
+        <View style={{ height: 10, borderRadius: 6, backgroundColor: c.s3, marginTop: 10, flexDirection: "row", overflow: "hidden" }}>
           <View style={{ width: `${Math.min(100, mb / 80)}%`, backgroundColor: c.green }} />
           {counts.queued ? <View style={{ width: "3%", backgroundColor: c.yellow }} /> : null}
         </View>
@@ -89,11 +93,11 @@ export default function Library() {
           return (
             <Pressable key={k.id} onPress={() => { setOpen(k.id); setList(songs(k.id)); }}
               style={{ width: "48%", flexGrow: 1, height: 88, padding: 13, borderRadius: 18, justifyContent: "space-between",
-                backgroundColor: on ? "rgba(245,194,231,0.08)" : c.surface, borderWidth: 1, borderColor: on ? "rgba(245,194,231,0.35)" : c.line }}>
-              <Icon name={k.icon} size={22} color={k.color} />
+                backgroundColor: on ? c.here : c.s1, borderWidth: 1, borderColor: on ? c.here : c.line }}>
+              <Icon name={k.icon} size={22} color={on ? c.onHere : k.color} />
               <View>
-                <Text style={{ color: c.text, fontFamily: f.semibold, fontSize: 13.5 }}>{k.name}</Text>
-                <Text style={{ color: c.muted, fontFamily: f.body, fontSize: 11.5 }}>{k.sub}</Text>
+                <Text style={{ color: on ? c.onHere : c.text, fontFamily: f.semibold, fontSize: 13.5 }}>{k.name}</Text>
+                <Text style={{ color: on ? c.onHere : c.muted, opacity: on ? 0.7 : 1, fontFamily: f.body, fontSize: 11.5 }}>{k.sub}</Text>
               </View>
             </Pressable>
           );
@@ -114,21 +118,47 @@ export default function Library() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 18 }}>
           {Object.entries(SMART).map(([k, v]) => (
             <Pressable key={k} onPress={() => { setOpen(k as View_); setList(songs(k as View_)); }}
-              style={{ paddingHorizontal: 13, paddingVertical: 7, borderRadius: 999, backgroundColor: open === k ? c.accent : c.surface, borderWidth: 1, borderColor: open === k ? c.accent : c.line }}>
+              style={{ paddingHorizontal: 13, paddingVertical: 7, borderRadius: 999, backgroundColor: open === k ? c.here : c.surface, borderWidth: 1, borderColor: open === k ? c.accent : c.line }}>
               <Text style={{ color: open === k ? c.crust : c.sub, fontFamily: open === k ? f.semibold : f.body, fontSize: 12.5 }}>{v.name}</Text>
             </Pressable>
           ))}
         </ScrollView>
       ) : null}
 
-      <Title small={list.length ? `${list.length}` : undefined}>{NAMES[open]}</Title>
+      <Title small={list.length ? (q.trim() ? `${shown.length} of ${list.length}` : `${list.length}`) : undefined}>{NAMES[open]}</Title>
       {list.length ? (
         <>
-          <Pressable onPress={() => playSongs(list, 0, NAMES[open]!)} style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 }}>
-            <Icon name="play" size={16} color={c.accent} />
-            <Text style={{ color: c.accent, fontFamily: f.semibold, fontSize: 13 }}>Play all</Text>
-          </Pressable>
-          {list.map((song, i) => <SongRow key={song.id} song={song} onPress={() => playSongs(list, i, NAMES[open]!)} onMore={() => songMenu(song)} />)}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, height: 46, borderRadius: 16, paddingHorizontal: 14,
+            backgroundColor: c.s2, borderWidth: 1, borderColor: c.line }}>
+            <Icon name="search" size={17} color={c.muted} />
+            <TextInput value={q} onChangeText={setQ} placeholder={`Search ${NAMES[open]!.toLowerCase()}: title or artist`} placeholderTextColor={c.muted}
+              autoCorrect={false} returnKeyType="search" maxFontSizeMultiplier={1.15} selectionColor={c.muted}
+              style={{ flex: 1, color: c.text, fontFamily: f.medium, fontSize: 14.5, paddingVertical: 0 }} />
+            {q ? (
+              <Pressable hitSlop={12} onPress={() => setQ("")} accessibilityLabel="Clear search"
+                style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: c.s4, alignItems: "center", justifyContent: "center" }}>
+                <Icon name="close" size={13} stroke={2.4} />
+              </Pressable>
+            ) : null}
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: "center" }} style={{ marginTop: 10, marginBottom: 8 }}>
+            <Text style={{ color: c.muted, fontFamily: f.medium, fontSize: 12 }}>Sort</Text>
+            {SORTS.map((x) => (
+              <Pressable key={x.id} onPress={() => setSort(x.id)} accessibilityState={{ selected: sort === x.id }}
+                style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: sort === x.id ? c.here : c.s1, borderWidth: 1, borderColor: sort === x.id ? c.here : c.line }}>
+                <Text style={{ color: sort === x.id ? c.onHere : c.sub, fontFamily: sort === x.id ? f.semibold : f.body, fontSize: 12.5 }}>{x.name}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+          {shown.length ? (
+            <>
+              <Pressable onPress={() => playSongs(shown, 0, NAMES[open]!)} style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6, marginTop: 4 }}>
+                <Icon name="play" size={16} color={c.text} />
+                <Text style={{ color: c.text, fontFamily: f.semibold, fontSize: 13 }}>Play {q.trim() ? "these" : "all"}</Text>
+              </Pressable>
+              {shown.map((song, i) => <SongRow key={song.id} song={song} onPress={() => playSongs(shown, i, NAMES[open]!)} onMore={() => songMenu(song)} />)}
+            </>
+          ) : <Empty title={`Nothing matches “${q.trim()}”`} body={`No song in ${NAMES[open]} has those words in its title or artist.`} />}
         </>
       ) : (
         <Empty title="Nothing here yet" body={open === "downloads" ? "Download a song from Search or from the player, and it plays with no signal."

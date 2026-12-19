@@ -1,7 +1,7 @@
-import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { RESULT_SORTS, sortResults, type ResultSort } from "../../core/listing";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { saveSong, searchLocal, type Song } from "../../core/db";
 import { getDb, now } from "../../core/store";
@@ -12,9 +12,16 @@ import { songMenu } from "../../ui/menu";
 import { MOODS } from "../../ui/moods";
 import { Bars, Cover, SongRow, s } from "../../ui/parts";
 import { Text } from "../../ui/text";
-import { BOTTOM, c, clock, f } from "../../ui/theme";
+import { BOTTOM, c, clock, f, themed } from "../../ui/theme";
 import { yt } from "../../youtube";
 import { Offline } from "../../youtube/source";
+
+/** "35M views". */
+function views(n?: number): string {
+  if (!n) return "";
+  const [v, u] = n >= 1e9 ? [n / 1e9, "B"] : n >= 1e6 ? [n / 1e6, "M"] : n >= 1e3 ? [n / 1e3, "K"] : [n, ""];
+  return `${v >= 100 || !u ? Math.round(v) : v.toFixed(1).replace(/\.0$/, "")}${u} views`;
+}
 
 function Label({ children, right }: { children: string; right?: ReactNode }) {
   return (
@@ -29,13 +36,13 @@ function Label({ children, right }: { children: string; right?: ReactNode }) {
 function Skeleton() {
   return (
     <View style={{ gap: 14, marginTop: 4 }}>
-      <View style={{ height: 116, borderRadius: 24, backgroundColor: "rgba(255,255,255,0.05)" }} />
+      <View style={{ height: 116, borderRadius: 24, backgroundColor: c.s1 }} />
       {[0, 1, 2, 3].map((i) => (
         <View key={i} style={{ flexDirection: "row", gap: 12, alignItems: "center", opacity: 1 - i * 0.2 }}>
-          <View style={{ width: 50, height: 50, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.06)" }} />
+          <View style={{ width: 50, height: 50, borderRadius: 12, backgroundColor: c.s2 }} />
           <View style={{ flex: 1, gap: 7 }}>
-            <View style={{ height: 12, width: "70%", borderRadius: 6, backgroundColor: "rgba(255,255,255,0.07)" }} />
-            <View style={{ height: 10, width: "45%", borderRadius: 5, backgroundColor: "rgba(255,255,255,0.05)" }} />
+            <View style={{ height: 12, width: "70%", borderRadius: 6, backgroundColor: c.s2 }} />
+            <View style={{ height: 10, width: "45%", borderRadius: 5, backgroundColor: c.s1 }} />
           </View>
         </View>
       ))}
@@ -48,13 +55,12 @@ function TopResult({ song, onPlay }: { song: Song; onPlay: () => void }) {
   const on = current()?.id === song.id;
   return (
     <Pressable onPress={onPlay} onLongPress={() => songMenu(song)} style={({ pressed }) => [pressed && { opacity: 0.8 }]}>
-      <LinearGradient colors={["rgba(245,194,231,0.16)", "rgba(203,166,247,0.05)"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-        style={{ flexDirection: "row", gap: 14, padding: 14, borderRadius: 24, borderWidth: 1, borderColor: "rgba(245,194,231,0.28)" }}>
+      <View style={{ flexDirection: "row", gap: 14, padding: 14, borderRadius: 24, borderWidth: 1, borderColor: c.line2, backgroundColor: c.s2 }}>
         <Cover song={song} size={88} radius={18} />
         <View style={{ flex: 1, minWidth: 0, justifyContent: "space-between" }}>
           <View>
-            <Text numberOfLines={2} style={{ color: on ? c.accent : c.text, fontFamily: f.displayBold, fontSize: 18, lineHeight: 22 }}>{song.title}</Text>
-            <Text numberOfLines={1} style={{ color: c.sub, fontFamily: f.body, fontSize: 13, marginTop: 3 }}>{song.artist_name}</Text>
+            <Text numberOfLines={2} style={{ color: c.text, fontFamily: f.displayBold, fontSize: 18, lineHeight: 22 }}>{song.title}</Text>
+            <Text numberOfLines={1} style={{ color: c.sub, fontFamily: f.body, fontSize: 13, marginTop: 3 }}>{[song.artist_name, views(song.views)].filter(Boolean).join(" · ")}</Text>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Pressable onPress={onPlay} style={st.playPill}>
@@ -67,7 +73,7 @@ function TopResult({ song, onPlay }: { song: Song; onPlay: () => void }) {
             {song.duration_ms ? <Text style={{ color: c.muted, fontFamily: f.medium, fontSize: 12, marginLeft: "auto" }}>{clock(song.duration_ms)}</Text> : null}
           </View>
         </View>
-      </LinearGradient>
+      </View>
     </Pressable>
   );
 }
@@ -82,6 +88,10 @@ export default function Search() {
   const [suggest, setSuggest] = useState<string[]>([]);
   const [state, setState] = useState<"idle" | "loading" | "done" | "offline" | "error">("idle");
   const [recent, setRecent] = useState<string[]>([]);
+  const [more, setMore] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [sort, setSort] = useState<ResultSort>("views");
+  const page = useRef(0);
   const ask = useRef(0);
   const searched = useRef("");
 
@@ -121,9 +131,34 @@ export default function Search() {
       const t = now();
       r.songs.forEach((x) => saveSong(getDb(), x, t));
       setOnline(r.songs);
+      setMore(r.more ?? null);
+      page.current = 0;
       setState("done");
     } catch (e) {
       if (id === ask.current) setState(e instanceof Offline ? "offline" : "error");
+    }
+  }
+
+  /** The next page of songs and videos, as you reach the end: nothing is cut off. */
+  async function loadMore() {
+    if (!more || loadingMore || state !== "done") return;
+    const id = ask.current;
+    setLoadingMore(true);
+    try {
+      const r = await yt.searchMore(more);
+      if (id !== ask.current) return;
+      const p = ++page.current;
+      const t = now();
+      r.songs.forEach((x) => saveSong(getDb(), x, t));
+      setOnline((old) => {
+        const have = new Set(old.map((x) => x.id));
+        return [...old, ...r.songs.filter((x) => !have.has(x.id)).map((x) => ({ ...x, rank: p * 1000 + (x.rank ?? 0) }))];
+      });
+      setMore(r.more ?? null);
+    } catch {
+      // kept: scrolling to the end again asks again
+    } finally {
+      if (id === ask.current) setLoadingMore(false);
     }
   }
 
@@ -135,19 +170,24 @@ export default function Search() {
 
   const showSuggest = focused && suggest.length > 0 && q.trim() !== searched.current;
   const top = online[0];
+  const rest = sortResults(online.slice(1), sort);
 
   return (
     <View style={s.screen}>
       <Aurora pools={POOLS.search!} />
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} scrollEventThrottle={250}
+        onScroll={(e) => {
+          const { layoutMeasurement: v, contentOffset: o, contentSize: c } = e.nativeEvent;
+          if (o.y + v.height >= c.height - 900) void loadMore();
+        }}
         contentContainerStyle={{ paddingTop: insets.top + 14, paddingHorizontal: 18, paddingBottom: BOTTOM }}>
         <Text style={{ color: c.text, fontFamily: f.displayBold, fontSize: 28 }}>Search</Text>
 
         <View style={[st.field, focused && st.fieldOn]}>
-          <Icon name="search" size={19} color={focused ? c.accent : c.sub} />
+          <Icon name="search" size={19} color={focused ? c.text : c.sub} />
           <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => run(q)} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
             placeholder="Songs, artists, a line you remember" placeholderTextColor={c.muted} returnKeyType="search" autoCorrect={false}
-            maxFontSizeMultiplier={1.15} style={{ flex: 1, color: c.text, fontFamily: f.medium, fontSize: 15.5, paddingVertical: 0 }} selectionColor={c.accent} />
+            maxFontSizeMultiplier={1.15} style={{ flex: 1, color: c.text, fontFamily: f.medium, fontSize: 15.5, paddingVertical: 0 }} selectionColor={c.muted} />
           {q ? (
             <Pressable hitSlop={12} onPress={() => { setQ(""); searched.current = ""; }} style={st.clear}>
               <Icon name="close" size={13} color={c.text} stroke={2.4} />
@@ -199,10 +239,24 @@ export default function Search() {
             {local.map((song, i) => <SongRow key={song.id} song={song} onPress={() => play(local, i)} onMore={() => songMenu(song)} />)}
           </>
         ) : null}
-            <Label right={<Text style={{ color: c.muted, fontFamily: f.body, fontSize: 12 }}>{online.length - 1} more</Text>}>SONGS</Label>
-            {online.slice(1).map((song, i) => (
-              <SongRow key={song.id} song={song} onPress={() => play(online, i + 1)} onMore={() => songMenu(song)} />
+            <Label right={<Text style={{ color: c.muted, fontFamily: f.body, fontSize: 12 }}>{online.length - 1}{more ? " · more as you scroll" : ""}</Text>}>SONGS & VIDEOS</Label>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: 8 }}>
+              {RESULT_SORTS.map((x) => (
+                <Pressable key={x.id} onPress={() => setSort(x.id)} accessibilityState={{ selected: sort === x.id }}
+                  style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: sort === x.id ? c.here : c.s1, borderWidth: 1, borderColor: sort === x.id ? c.here : c.line }}>
+                  <Text style={{ color: sort === x.id ? c.onHere : c.sub, fontFamily: sort === x.id ? f.semibold : f.body, fontSize: 12.5 }}>{x.name}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            {rest.map((song, i) => (
+              <SongRow key={song.id} song={song} sub={[song.artist_name, views(song.views)].filter(Boolean).join(" · ")}
+                onPress={() => play(rest, i)} onMore={() => songMenu(song)} />
             ))}
+            {loadingMore ? <ActivityIndicator color={c.here} style={{ marginVertical: 18 }} />
+              : more ? <Pressable onPress={() => void loadMore()} style={{ alignItems: "center", paddingVertical: 16 }}>
+                  <Text style={{ color: c.sub, fontFamily: f.semibold, fontSize: 13 }}>Load more</Text>
+                </Pressable>
+              : <Text style={{ color: c.muted, fontFamily: f.body, fontSize: 12, textAlign: "center", marginVertical: 16 }}>That's everything YouTube Music has for this.</Text>}
           </>
         ) : null}
         {state === "done" && !top ? (
@@ -231,10 +285,10 @@ export default function Search() {
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
               {MOODS.map((m) => (
                 <Pressable key={m.name} onPress={() => run(m.query)} style={({ pressed }) => [{ width: "48%", flexGrow: 1 }, pressed && { opacity: 0.75 }]}>
-                  <LinearGradient colors={m.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.mood}>
-                    <View style={{ position: "absolute", right: -18, bottom: -18, width: 70, height: 70, borderRadius: 35, backgroundColor: "rgba(255,255,255,0.16)" }} />
-                    <Text style={{ color: "#fff", fontFamily: f.display, fontSize: 15 }}>{m.name}</Text>
-                  </LinearGradient>
+                  <View style={st.mood}>
+                    <Cover song={{ id: m.name }} size={44} radius={14} />
+                    <Text numberOfLines={2} style={{ flex: 1, color: c.text, fontFamily: f.display, fontSize: 14.5 }}>{m.name}</Text>
+                  </View>
                 </Pressable>
               ))}
             </View>
@@ -245,19 +299,19 @@ export default function Search() {
   );
 }
 
-const st = StyleSheet.create({
+const st = themed(() => ({
   field: { flexDirection: "row", alignItems: "center", gap: 10, height: 52, borderRadius: 18, paddingHorizontal: 16, marginTop: 14,
-    backgroundColor: "rgba(255,255,255,0.08)", borderWidth: 1, borderColor: c.line },
-  fieldOn: { borderColor: c.accent, backgroundColor: "rgba(245,194,231,0.07)" },
-  clear: { width: 22, height: 22, borderRadius: 11, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" },
-  suggest: { marginTop: 8, borderRadius: 18, backgroundColor: "#15131f", borderWidth: 1, borderColor: c.line, overflow: "hidden" },
+    backgroundColor: c.s2, borderWidth: 1, borderColor: c.line },
+  fieldOn: { borderColor: c.line2, backgroundColor: c.s3 },
+  clear: { width: 22, height: 22, borderRadius: 11, backgroundColor: c.s4, alignItems: "center", justifyContent: "center" },
+  suggest: { marginTop: 8, borderRadius: 18, backgroundColor: c.s2, borderWidth: 1, borderColor: c.line, overflow: "hidden" },
   suggestRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 13 },
   suggestLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
   playPill: { flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 999, backgroundColor: c.accent },
   ghostPill: { height: 34, paddingHorizontal: 14, borderRadius: 999, justifyContent: "center", borderWidth: 1, borderColor: c.line2 },
   chip: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1,
-    borderColor: c.line, backgroundColor: "rgba(255,255,255,0.05)" },
-  mood: { height: 76, borderRadius: 20, padding: 14, justifyContent: "flex-end", overflow: "hidden" },
+    borderColor: c.line, backgroundColor: c.s1 },
+  mood: { height: 68, borderRadius: 20, padding: 12, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.s1, borderWidth: 1, borderColor: c.line },
   note: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 18, padding: 14, borderRadius: 18, backgroundColor: c.surface,
     borderWidth: 1, borderColor: c.line },
-});
+}));

@@ -2,6 +2,40 @@
 
 Newest first. Releases are tags (`vX.Y.Z`) with `VERSION` in `nada/__init__.py`.
 
+## v0.5.0 -- 2026-12-19
+
+- Search finds what YouTube Music keeps as videos, not only as songs: uploads from channels like Coke Studio Pakistan ("Thagyan", Season 14) weren't on the phone's Songs list at all. The phone now searches both, tidies video titles ("Coke Studio | Season 14 | Thagyan | …" shows as "Thagyan"), and loads the next page as you scroll, until YouTube Music has no more.
+- Search results hide nothing and are sorted most viewed first, on the phone and the laptop (live streams and videos with no length included). On the phone YouTube's best match stays as the top result, and the list can also be sorted by best match, A–Z, Z–A or length. Likes aren't in YouTube's search answers, so they can't be sorted by.
+- **The phone app is true dark** (0.2.0): a pure black page with graphite panels, and a soft parchment light mode that follows the phone's setting (splash and status bar too). Colour now only means something: the near-white pill is where you are, green is kept on the phone or playing on the laptop, yellow is waiting, red is an error. Songs with no cover get generated art.
+- Phone Home, redesigned: the playing song as a big card with its waveform, mood chips that change the quick picks (moods ask YouTube Music), quick picks three to a page, mixes as fanned decks, your week, the laptop with Play here, and the songs kept on the phone.
+- Phone player, redesigned: swipe the covers (or tap the one peeking in) to change song, drag along the waveform to seek, a sleep timer (15 min, 30 min, end of song), send the song to the laptop and back, keep it on the phone, a lyrics card that opens full-screen lyrics, up next, and what you've played of it. Drag the top bar down to close.
+- Phone Library: every list has a search (title or artist, any word order) and a sort (newest, oldest, A–Z, Z–A, longest).
+
+- Fixed: songs whose YouTube title starts with the show, like "Coke Studio | Season 14 | Thagyan | Zain Zohaib x Quratulain Balouch", were all listed as "Coke Studio". nāda skips the parts that only name the channel's show or a season ("Coke Studio", "Season 14", "Coke Studio 14"), shows the song ("Thagyan"), and keeps the show and season as the album.
+- The YouTube page is no longer cut off at 25 results: it fetches the next 25 as you reach the end (j, G or scrolling), up to 500, and says how many it has.
+- The phone app connects to ekatva as it starts, so the laptop reaches it on any screen, not only Home.
+- Fixed: songs wouldn't play on the phone. YouTube now cuts off the iPhone app's audio links after the first few hundred KB (403); nāda asks the way YouTube's Vision Pro app does (as yt-dlp does), with a visitor id, and gets whole songs in the same best quality.
+- Fixed: the phone app froze (no tap did anything) once it included ekatva's client, which brought a second React Native into the app; one copy now (metro.config.js).
+- **nāda on ekatva**: the phone's nāda reaches this laptop's music through
+  ekatva's encrypted link (same Wi-Fi or from anywhere), with nothing
+  listening on the network here (ADR 10).
+  - `nada bridge` (a user service: `systemd/nada-bridge.service`) registers
+    with ekatva as the app `nada` and drives MPD directly: what's playing,
+    the queue, play / pause / next / previous / seek / volume, play a song
+    from the queue, search the library, add a song. It takes only songs in
+    the library, never a path. Without ekatva it waits for it; the player
+    never needs it.
+  - On the phone: a card on Home shows what the laptop plays; **On the
+    laptop** has its controls, its queue, **Play here** (the laptop's song
+    carries on on the phone from the same second, and the laptop pauses)
+    and **Play on the laptop** (the library's copy plays there). When the
+    laptop can't be reached it says why: ekatva not installed or not open,
+    nāda not allowed in ekatva yet, the laptop not connected.
+  - ekatva's Python client is vendored as `nada/ekatva_app.py`
+    (`scripts/vendor-ekatva.sh`).
+  - Tests: `tests/test_bridge.py` against a throwaway MPD (its own folder,
+    a null output, two made-up songs).
+
 ## v0.4.0 -- 2026-11-17
 
 - `:q` closes nāda instead of hiding it (MPD finishes the queue); `:hide` hides, and `q` / `Esc`

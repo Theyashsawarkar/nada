@@ -1,0 +1,15 @@
+# The phone's nāda reaches this laptop's music through ekatva (nada bridge).
+# Install: ln -s ~/path/to/nada/systemd/nada-bridge.service ~/.config/systemd/user/
+#          systemctl --user enable --now nada-bridge
+[Unit]
+Description=nāda on ekatva: the phone's nāda reaches this laptop's music
+After=ekatva.service mpd.service
+Wants=ekatva.service
+
+[Service]
+ExecStart=%h/.local/bin/nada bridge
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
