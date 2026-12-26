@@ -2,6 +2,10 @@
 
 Newest first. Releases are tags (`vX.Y.Z`) with `VERSION` in `nada/__init__.py`.
 
+## Unreleased
+
+- YouTube links are renewed ahead only while music plays or is paused, or the window is open. Stopped, every login ran yt-dlp three times (~14 s of CPU). A song started from the bar after a long stop can take a few seconds more.
+
 ## v0.5.0 -- 2026-12-19
 
 - Search finds what YouTube Music keeps as videos, not only as songs: uploads from channels like Coke Studio Pakistan ("Thagyan", Season 14) weren't on the phone's Songs list at all. The phone now searches both, tidies video titles ("Coke Studio | Season 14 | Thagyan | …" shows as "Thagyan"), and loads the next page as you scroll, until YouTube Music has no more.

@@ -565,6 +565,7 @@ class Window(Gtk.ApplicationWindow):
         self.present()
         self.root.grab_focus()
         self.core.window_visible = True
+        self.core._housekeeping()
         self._tick()
 
     def bring_back(self):

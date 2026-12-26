@@ -646,8 +646,12 @@ class Core:
             for s in self.queue[:p - 100]:
                 self.cmd("deleteid", s["id"])
             return
-        # 2. renew YouTube links that expire soon (the next two songs)
-        for s in self.queue[max(0, p):p + 3]:
+        # 2. renew YouTube links that expire soon (the next two songs). Stopped with
+        # the window closed, nothing is about to play: three yt-dlp runs (~14 s of
+        # CPU) at every login. Opening the window renews them (window.show_window),
+        # and a song started without it by step 3.
+        ahead = self.state != "stop" or self.window_visible
+        for s in self.queue[max(0, p):p + 3] if ahead else ():
             m = self.meta.get(s["id"]) or {}
             if s["stream"] and m.get("yt") and m.get("expire", 0) < time.time() + 1800 \
                     and s["id"] not in self.refreshing and (s["pos"] != p or self.state == "stop"):
